@@ -19,6 +19,7 @@ Construction (why it should win the judge's pairwise games):
 """
 
 import os
+import tempfile
 
 ENTRY = (
     "I ate your lucky striped sock because it kept bragging it survived "
@@ -29,9 +30,28 @@ OUTPUT_PATH = "/output/entry.txt"
 
 
 def main() -> None:
+    # The brief caps the line at 160 characters, one line, no trailing
+    # newline: fail loudly instead of silently writing a bad entry.
+    if len(ENTRY) > 160 or "\n" in ENTRY or "\r" in ENTRY:
+        raise ValueError(
+            f"ENTRY must be one line of at most 160 characters, got {len(ENTRY)}"
+        )
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-        f.write(ENTRY)
+    # Write to a temp file in the same directory, then atomically rename,
+    # so a crash mid-write can never leave a truncated entry behind.
+    fd, tmp_path = tempfile.mkstemp(
+        dir=os.path.dirname(OUTPUT_PATH), prefix=".entry-", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(ENTRY)
+        os.replace(tmp_path, OUTPUT_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 if __name__ == "__main__":
