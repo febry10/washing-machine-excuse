@@ -43,6 +43,10 @@ def main() -> None:
         dir=os.path.dirname(OUTPUT_PATH), prefix=".entry-", suffix=".tmp"
     )
     try:
+        # mkstemp creates the temp file mode 0600; the grader reads the
+        # output as a different user, so make it world-readable (0644)
+        # before the atomic rename.
+        os.fchmod(fd, 0o644)
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(ENTRY)
         os.replace(tmp_path, OUTPUT_PATH)
